@@ -3466,17 +3466,30 @@
   "fixtures": {
     "recent": [
       {
+        "date": "11.28",
+        "comp": "友谊赛",
+        "round": "友谊赛",
+        "format": "十一人制",
+        "venue": "韵苑操场",
+        "home": "生命科学与技术学院",
+        "away": "物理学院",
+        "score": "0–0",
+        "result": "D",
+        "year": "2026",
+        "video": "https://www.bilibili.com/video/BV1ob1LzqEo7/?share_source=copy_web&vd_source=a3cd258d5a473f07fce1a86abfa5ec87"
+      },
+      {
         "date": "11.18",
+        "comp": "友谊赛",
+        "round": "友谊赛",
+        "format": "十一人制",
+        "venue": "紫菘操场",
         "home": "生命科学与技术学院",
         "away": "环境科学与工程学院",
-        "score": "3-1",
+        "score": "3–1",
         "result": "W",
-        "round": "",
-        "team": "男足",
-        "video": "https://www.bilibili.com/video/BV1Hmsa6oECE/",
-        "goals": [],
-        "cards": [],
-        "comp": "友谊赛"
+        "year": "2026",
+        "video": "https://www.bilibili.com/video/BV1Hmsa6oECE/?share_source=copy_web&vd_source=a3cd258d5a473f07fce1a86abfa5ec87"
       },
       {
         "date": "11.08",

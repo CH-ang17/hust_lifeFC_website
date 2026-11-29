@@ -216,6 +216,33 @@
   }
 
   /* ---------- 保存 ---------- */
+  /* 兜底：比赛缺 year 会被前台按 year=0 排到列表末尾、且赛季筛选不到（看着像没更新）。
+     保存时按「最近一条有年份的比赛」自动补齐；半角比分也规范成全角破折号。 */
+  function normalizeFixtures() {
+    var fx = S.content.fixtures || {};
+    var arrs = [fx.recent, fx.upcoming];
+    var hint = "";
+    arrs.forEach(function (arr) {
+      if (!Array.isArray(arr)) return;
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i] && arr[i].year) { hint = String(arr[i].year); break; }
+      }
+    });
+    if (!hint) hint = String(new Date().getFullYear());
+    var fixedYear = 0, fixedScore = 0;
+    arrs.forEach(function (arr) {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (m) {
+        if (!m || typeof m !== "object") return;
+        if (!m.year) { m.year = hint; fixedYear++; }
+        if (typeof m.score === "string" && /^\d+-\d+$/.test(m.score)) {
+          m.score = m.score.replace("-", "–"); fixedScore++;
+        }
+      });
+    });
+    return { year: fixedYear, score: fixedScore, hint: hint };
+  }
+
   function save() {
     if (!S.content) return;
     toast("正在提交到 GitHub…");
@@ -233,12 +260,17 @@
       });
     }
 
+    var fixed = null;
     sequence.then(function () {
+      fixed = normalizeFixtures();
       var payload = JSON.stringify(S.content, null, 2);
       return contentPut(CONTENT_PATH, "update: edit site content via admin", payload, S.contentSha);
     }).then(function (r) {
       S.contentSha = r.content.sha;
-      toast("✓ 已保存！GitHub Pages 通常 1 分钟内更新");
+      var msg = "✓ 已保存！GitHub Pages 通常 1 分钟内更新";
+      if (fixed && fixed.year) msg += "；已自动补全 " + fixed.year + " 条比赛的年份（" + fixed.hint + "）";
+      if (fixed && fixed.score) msg += "，规范 " + fixed.score + " 个比分格式";
+      toast(msg, false, 5000);
     }).catch(function (err) {
       toast("保存失败：" + err.message, true);
     });
@@ -421,11 +453,14 @@
     var resultOptions = [
       { value: "W", label: "胜 (W)" }, { value: "D", label: "平 (D)" }, { value: "L", label: "负 (L)" }
     ];
+    var defaultYear = "";
+    (C.fixtures.recent || []).some(function (m) { if (m && m.year) { defaultYear = String(m.year); return true; } return false; });
 
     compNames.forEach(function (comp) {
       pf.appendChild(el("h3", { class: "a-comp-title" }, esc(comp)));
       pf.appendChild(repeatable(comp + " · 最近战报", C.fixtures.recent, [
-        { key: "date", label: "日期" }, { key: "home", label: "主队" }, { key: "away", label: "客队" },
+        { key: "date", label: "日期 (MM.DD)" }, { key: "year", label: "年份 (YYYY)" },
+        { key: "home", label: "主队" }, { key: "away", label: "客队" },
         { key: "score", label: "比分" }, { key: "result", label: "结果", type: "select", options: resultOptions, default: "W" },
         { key: "round", label: "轮次" }, { key: "team", label: "球队", type: "select", options: teamOptions, default: teamOptions[0].value },
         { key: "video", label: "视频链接" },
@@ -444,31 +479,32 @@
         label: "添加战报",
         prepend: true,
         columns: [
-          { key: "date", label: "日期" },
+          { key: "date", label: "日期", get: matchDateFull },
           { key: "vs", label: "对阵", wide: true, get: function (m) { return (m.home || "") + " vs " + (m.away || ""); } },
           { key: "score", label: "比分" },
           { key: "result", label: "结果" },
           { key: "round", label: "轮次" }
         ],
         filter: function (x) { return x.comp === comp; },
-        defaults: { comp: comp }
+        defaults: { comp: comp, year: defaultYear }
       }));
       pf.appendChild(repeatable(comp + " · 接下来", C.fixtures.upcoming, [
-        { key: "date", label: "日期" }, { key: "home", label: "主队" }, { key: "away", label: "客队" },
+        { key: "date", label: "日期 (MM.DD)" }, { key: "year", label: "年份 (YYYY)" },
+        { key: "home", label: "主队" }, { key: "away", label: "客队" },
         { key: "time", label: "时间" }, { key: "venue", label: "主/客场" }, { key: "round", label: "轮次" },
         { key: "team", label: "球队", type: "select", options: teamOptions, default: teamOptions[0].value }
       ], {
         label: "添加赛程",
         prepend: true,
         columns: [
-          { key: "date", label: "日期" },
+          { key: "date", label: "日期", get: matchDateFull },
           { key: "vs", label: "对阵", wide: true, get: function (m) { return (m.home || "") + " vs " + (m.away || ""); } },
           { key: "time", label: "时间" },
           { key: "venue", label: "场地" },
           { key: "round", label: "轮次" }
         ],
         filter: function (x) { return x.comp === comp; },
-        defaults: { comp: comp }
+        defaults: { comp: comp, year: defaultYear }
       }));
     });
 
@@ -648,7 +684,7 @@
     if (!rs.length) list.appendChild(el("div", { class: "wb-empty" }, "暂无比赛记录"));
     rs.forEach(function (m) {
       var row = el("div", { class: "wb-item" });
-      row.appendChild(el("span", { class: "wb-item__date" }, esc(m.date || "")));
+      row.appendChild(el("span", { class: "wb-item__date" }, esc(matchDateFull(m))));
       row.appendChild(el("span", { class: "wb-item__main" },
         esc(m.home || "") + '<span style="color:var(--ink-faint);font-weight:400"> vs </span>' +
         esc(m.away || "") + " · " + esc(m.score || "")));
@@ -786,6 +822,13 @@
     return cols;
   }
   var RESULT_LABEL = { W: "胜", D: "平", L: "负" };
+
+  /* 比赛数据里 date 只存 MM.DD、年份单独存 year；前台渲染成 YYYY.MM.DD，后台各处同样拼上 */
+  function matchDateFull(m) {
+    var d = (m && m.date) || "";
+    if (/^\d{4}\./.test(d)) return d;
+    return ((m && m.year) ? m.year + "." : "") + d;
+  }
 
   function cellText(c, it) {
     var v = c.get ? c.get(it) : it[c.key];
@@ -983,9 +1026,12 @@
     function detailBody(item) {
       var box = el("div", { class: "a-detail" });
       defs.forEach(function (d) {
+        if (d.key === "year" && item.date) return; /* 日期行已含年份，不再单列一行 */
         var val = item[d.key];
+        var label = d.label;
+        if (d.key === "date" && item.year) { val = matchDateFull(item); label = "日期"; }
         var row = el("div", { class: "a-detail__row" });
-        row.appendChild(el("span", { class: "a-detail__k" }, esc(d.label)));
+        row.appendChild(el("span", { class: "a-detail__k" }, esc(label)));
         var v = el("div", { class: "a-detail__v" });
         if (d.type === "images") {
           if (!val || !val.length) v.textContent = "—";
@@ -1528,13 +1574,13 @@
 
   /* ---------- Toast ---------- */
   var toastTimer;
-  function toast(msg, isErr) {
+  function toast(msg, isErr, ms) {
     var t = $("toast");
     t.textContent = msg;
     t.hidden = false;
     t.classList.toggle("toast--err", !!isErr);
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, isErr ? 5000 : 2600);
+    toastTimer = setTimeout(function () { t.hidden = true; }, ms || (isErr ? 5000 : 2600));
   }
 
   /* ---------- 主题 ---------- */
