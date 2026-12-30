@@ -80,7 +80,7 @@
 
   /* ---------- 渲染 ---------- */
   function render(data) {
-    console.log("[HUST FC] app.js version: 20260717j");
+    console.log("[HUST FC] app.js version: 20261230a");
     if (!data) return;
     GROUP_HISTORY = data.groupHistory || {};
 
@@ -92,8 +92,9 @@
 
     if (data.hero) renderHero(data.hero, data.teams);
     if (data.stats) {
-      /* 前两项（球队/赛事）保留静态数据，后三项（场次/胜/进球）由赛程自动计算 */
-      var matchStats = (data.fixtures) ? calcMatchStats(data.fixtures) : [];
+      /* 前两项（球队/赛事）保留静态数据，后三项（场次/胜/进球）按当前赛季正式比赛自动计算 */
+      var season = currentSeason(data);
+      var matchStats = (data.fixtures) ? calcMatchStats(data.fixtures, season) : [];
       var finalStats = data.stats.slice(0, 2).concat(matchStats);
       renderStats(finalStats);
     }
@@ -158,10 +159,22 @@
   }
 
   /* ===== Stats Bar ===== */
-  /* 从赛程数据自动计算总场次 / 胜场 / 进球（仅统计当前赛季的华科杯、新生杯、毕业杯） */
-  function calcMatchStats(fixtures) {
+  /* 当前统计赛季：优先 statsSeason 配置 → 首页赛季标签 → 系统日期所属学年（9.1~次年8.31） */
+  function currentSeason(data) {
+    var explicit = data && data.statsSeason;
+    if (/^\d{4}-\d{4}$/.test(String(explicit || ""))) return explicit;
+    var label = data && data.hero && data.hero.season && data.hero.season.label;
+    var m = String(label || "").match(/(\d{4})\s*[-–—]\s*(\d{4})/);
+    if (m) return m[1] + "-" + m[2];
+    var now = new Date();
+    var y = now.getFullYear(), mo = now.getMonth() + 1;
+    return mo >= 9 ? (y + "-" + (y + 1)) : ((y - 1) + "-" + y);
+  }
+
+  /* 从赛程数据自动计算总场次 / 胜场 / 进球（仅统计指定赛季的华科杯、新生杯、毕业杯） */
+  function calcMatchStats(fixtures, season) {
     var official = (fixtures.recent || []).filter(function (m) {
-      return ["华科杯", "新生杯", "毕业杯"].indexOf(m.comp) !== -1 && seasonOf(m) === "2025-2026";
+      return ["华科杯", "新生杯", "毕业杯"].indexOf(m.comp) !== -1 && seasonOf(m) === season;
     });
     var wins = 0, goals = 0;
     var HOME = "生命科学与技术学院";

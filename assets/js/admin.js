@@ -329,6 +329,8 @@
     pb.appendChild(repeatable("Hero 小事实", C.hero.facts, [
       { key: "label", label: "标签" }, { key: "value", label: "值" }
     ], { label: "添加事实" }));
+    pb.appendChild(el("p", { class: "a-hint" },
+      "数据条前两项（球队 / 年度赛事）在此编辑；后三项「总场次 / Wins / 进球」由当前赛季的华科杯、新生杯、毕业杯正式比赛自动统计，改这里不生效。统计赛季跟随上方「赛季标签」（如 2026-2027 赛季）。"));
     pb.appendChild(repeatable("数据条（深色条）", C.stats, [
       { key: "num", label: "数字" }, { key: "unit", label: "单位(可空)" }, { key: "label", label: "说明" }
     ], { label: "添加数据" }));
